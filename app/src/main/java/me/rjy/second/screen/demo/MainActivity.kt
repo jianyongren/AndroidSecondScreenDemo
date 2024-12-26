@@ -1,47 +1,76 @@
 package me.rjy.second.screen.demo
 
+import android.app.ActivityOptions
+import android.app.AlertDialog
+import android.app.Presentation
+import android.content.Context
+import android.content.Intent
+import android.hardware.display.DisplayManager
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import me.rjy.second.screen.demo.ui.theme.SecondScreenDemoTheme
+import android.view.Display
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import androidx.appcompat.app.AppCompatActivity
+import me.rjy.second.screen.demo.databinding.ActivityMainBinding
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
+    private var presentation: Presentation? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            SecondScreenDemoTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+        val binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        binding.btActivity.setOnClickListener {
+            showDisplaySelectDialog {
+                startActivity(
+                    Intent(this, SecondDisplayActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    },
+                    ActivityOptions.makeBasic().apply {
+                        setLaunchDisplayId(it.displayId)
+                    }.toBundle()
+                )
+            }
+        }
+
+        binding.btPresentation.setOnClickListener {
+            if (presentation == null || presentation?.isShowing != true) {
+                showDisplaySelectDialog {
+                    presentation = SecondScreenPresentation(this, it).apply {
+                        show()
+                    }
                 }
+            } else {
+                presentation?.dismiss()
+                presentation = null
             }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+    private fun showDisplaySelectDialog(callback: (Display)->Unit) {
+        val dialogView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        var dialog: AlertDialog? = null
+        (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).displays.forEach { display ->
+            dialogView.addView(Button(this).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                text = "${display.name}[${display.displayId}]"
+                setOnClickListener {
+                    dialog?.dismiss()
+                    callback.invoke(display)
+                }
+            })
+        }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    SecondScreenDemoTheme {
-        Greeting("Android")
+        dialog = AlertDialog.Builder(this).setTitle("切换环境").setView(dialogView).show()
     }
 }
