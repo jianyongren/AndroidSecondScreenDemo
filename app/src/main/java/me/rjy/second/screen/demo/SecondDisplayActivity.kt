@@ -42,28 +42,23 @@ class SecondDisplayActivity : AppCompatActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         Log.i(TAG, "dispatchTouchEvent=$ev")
         val mainActivity = mParentActivity?.get()
-        if (mainActivity != null && mainActivity.window.callback != null) {
-            // 获取主屏幕上所有的Window
+        if (mainActivity != null && mainActivity.window.callback != null && wmGlobal != null && mLock != null && mViewsField != null) {
             try {
-                val wmGlobalClass = Class.forName("android.view.WindowManagerGlobal")
-                val getInstance = wmGlobalClass.getDeclaredMethod("getInstance")
-                val wmGlobal = getInstance.invoke(null)
-
-                val getWindowViewsMethod = wmGlobalClass.getDeclaredField("mViews")
-                getWindowViewsMethod.isAccessible = true
-                val views = getWindowViewsMethod.get(wmGlobal) as ArrayList<View>
-
-                // 遍历所有Window，找到显示的Dialog
-                for (i in views.indices.reversed()) {
-                    val decorView = views[i]
-                    if (isDialogWindow(decorView).also {
-                        Log.i(TAG, "$decorView is not dialog")
-                        } && decorView.isShown) {
-                        // 将事件传递给Dialog
-                        return forwardTouchEventToDialog(ev!!, decorView)
+                synchronized(mLock!!) {
+                    val views = mViewsField!!.get(wmGlobal) as ArrayList<View>
+                    
+                    // 遍历所有Window，找到显示的Dialog
+                    for (i in views.indices.reversed()) {
+                        val decorView = views[i]
+                        if (isDialogWindow(decorView).also {
+                            Log.i(TAG, "$decorView is not dialog")
+                            } && decorView.isShown) {
+                            // 将事件传递给Dialog
+                            return forwardTouchEventToDialog(ev!!, decorView)
+                        }
                     }
                 }
-            } catch (e: java.lang.Exception) {
+            } catch (e: Exception) {
                 Log.e(TAG, "Error checking dialogs", e)
             }
 
@@ -157,8 +152,30 @@ class SecondDisplayActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "SecondActivity"
         private val activityList: MutableList<Activity> = mutableListOf()
-
         private var mParentActivity: WeakReference<Activity>? = null
+
+        // 缓存反射获取的对象
+        private var wmGlobal: Any? = null
+        private var mLock: Any? = null
+        private var mViewsField: java.lang.reflect.Field? = null
+
+        init {
+            try {
+                val wmGlobalClass = Class.forName("android.view.WindowManagerGlobal")
+                val getInstance = wmGlobalClass.getDeclaredMethod("getInstance")
+                wmGlobal = getInstance.invoke(null)
+
+                val mLockField = wmGlobalClass.getDeclaredField("mLock")
+                mLockField.isAccessible = true
+                mLock = mLockField.get(wmGlobal)
+
+                mViewsField = wmGlobalClass.getDeclaredField("mViews")
+                mViewsField?.isAccessible = true
+            } catch (e: Exception) {
+                Log.e(TAG, "Error initializing reflection fields", e)
+            }
+        }
+
         fun startOnDisplay(activity: Activity, displayId: Int) {
             mParentActivity = null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
