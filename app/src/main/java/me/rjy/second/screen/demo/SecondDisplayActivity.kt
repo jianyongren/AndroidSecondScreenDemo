@@ -50,10 +50,9 @@ class SecondDisplayActivity : AppCompatActivity() {
                     // 遍历所有Window，找到显示的Dialog
                     for (i in views.indices.reversed()) {
                         val decorView = views[i]
-                        if (isDialogWindow(decorView).also {
-                            Log.i(TAG, "$decorView is not dialog")
-                            } && decorView.isShown) {
+                        if (isDialogWindow(decorView) && decorView.isShown) {
                             // 将事件传递给Dialog
+                            Log.d(TAG, "forward event to dialog: $decorView")
                             return forwardTouchEventToDialog(ev!!, decorView)
                         }
                     }
@@ -72,7 +71,6 @@ class SecondDisplayActivity : AppCompatActivity() {
         try {
             var context = decorView.context
             while (context is ContextWrapper) {
-                Log.d(TAG, "$decorView isDialogWindow: context=$context")
                 if (context is Activity) {
                     return true
                 }
