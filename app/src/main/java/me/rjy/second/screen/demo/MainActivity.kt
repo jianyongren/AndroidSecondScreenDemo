@@ -1,18 +1,19 @@
 package me.rjy.second.screen.demo
 
-import android.app.ActivityOptions
 import android.app.AlertDialog
 import android.app.Presentation
 import android.content.Context
-import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.util.Log
 import android.view.Display
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import me.rjy.second.screen.demo.databinding.ActivityMainBinding
+
 
 class MainActivity : AppCompatActivity() {
     private var presentation: Presentation? = null
@@ -23,14 +24,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.btActivity.setOnClickListener {
             showDisplaySelectDialog {
-                startActivity(
-                    Intent(this, SecondDisplayActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    },
-                    ActivityOptions.makeBasic().apply {
-                        setLaunchDisplayId(it.displayId)
-                    }.toBundle()
-                )
+                SecondDisplayActivity.startOnDisplay(this, it.displayId)
             }
         }
 
@@ -46,6 +40,15 @@ class MainActivity : AppCompatActivity() {
                 presentation = null
             }
         }
+
+        binding.btToast.setOnClickListener {
+            Toast.makeText(this, "触控测试成功！", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        Log.d(TAG, "onWindowFocusChanged hasFocus=$hasFocus")
     }
 
     private fun showDisplaySelectDialog(callback: (Display)->Unit) {
@@ -72,5 +75,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog = AlertDialog.Builder(this).setTitle("切换环境").setView(dialogView).show()
+    }
+
+    companion object {
+        private const val TAG = "MainActivity"
     }
 }
